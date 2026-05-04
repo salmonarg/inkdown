@@ -30,7 +30,7 @@ uv run inkdown.py [file]
 ```
 
 It outputs the converted file to the same directory, 
-using the original filename with a `.txt` extension. 
+using the original filename with a `.tags.html` extension. 
 
 ### License
 

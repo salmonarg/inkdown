@@ -116,7 +116,10 @@ def main():
     with open(filepath, 'r', encoding='utf-8') as f:
         md_text = f.read()
     html_text = parse_markdown(md_text)
-    outpath = filepath + '.txt'
+    if filepath.endswith('.md'):
+        outpath = filepath[:-3] + '.tags.html'
+    else:
+        outpath = filepath + '.tags.html'
     with open(outpath, 'w', encoding='utf-8') as f:
         f.write(html_text)
     print(f"Converted {filepath} to {outpath}")
