@@ -5,29 +5,41 @@ import os
 def parse_markdown(text):
     code_blocks = {}
     inline_codes = {}
-    
+
     def code_block_repl(match):
         lang = match.group(1).strip()
         code = match.group(2)
         key = f"{{{{CODE-BLOCK-{len(code_blocks)}}}}}"
         if lang:
-            code_blocks[key] = f'<pre><code class="language-{lang}">{code}</code></pre>'
+            code_blocks[key] = (f'<pre><code class="language-{lang}">'
+                                f'{code}</code></pre>')
         else:
             code_blocks[key] = f'<pre><code>{code}</code></pre>'
         return key
 
-    text = re.sub(r'^```([^\n]*)\n(.*?)^```', code_block_repl, text, flags=re.MULTILINE | re.DOTALL)
-    
+    text = re.sub(r'^```([^\n]*)\n(.*?)^```', code_block_repl,
+                  text, flags=re.MULTILINE | re.DOTALL)
+
     def inline_code_repl(match):
         code = match.group(2).strip()
         key = f"{{{{INLINE-CODE-{len(inline_codes)}}}}}"
         inline_codes[key] = f'<code>{code}</code>'
         return key
         
-    text = re.sub(r'(?<!`)(`+)(?!`)(.*?)(?<!`)\1(?!`)', inline_code_repl, text)
-    
+    text = re.sub(r'(?<!`)(`+)(?!`)(.*?)(?<!`)\1(?!`)',
+                  inline_code_repl, text)
+
+    html_comments = {}
+
+    def html_comment_repl(match):
+        key = f"{{{{HTML-COMMENT-{len(html_comments)}}}}}"
+        html_comments[key] = match.group(0)
+        return key
+
+    text = re.sub(r'<!--.*?-->', html_comment_repl, text, flags=re.DOTALL)
+
     blocks = re.split(r'\n{2,}', text)
-    
+
     def process_inline(t):
         t = re.sub(r'\*\*\*(.*?)\*\*\*', r'<b><i>\1</i></b>', t)
         t = re.sub(r'___(.*?)___', r'<b><i>\1</i></b>', t)
@@ -40,27 +52,31 @@ def parse_markdown(text):
         return t
 
     parsed_blocks = []
-    
+
     for block in blocks:
         block = block.strip()
         if not block:
             continue
-            
+
         if block.startswith('{{CODE-BLOCK-'):
             parsed_blocks.append(block)
             continue
-            
+
+        if re.match(r'^({{HTML-COMMENT-\d+}}\s*)+$', block):
+            parsed_blocks.append(block)
+            continue
+
         if re.match(r'^[-*_]{3,}$', block):
             parsed_blocks.append('<hr>')
             continue
-            
+
         header_match = re.match(r'^(#{1,6})\s+(.*)', block)
         if header_match:
             level = len(header_match.group(1))
             content = process_inline(header_match.group(2))
             parsed_blocks.append(f'<h{level}>{content}</h{level}>')
             continue
-            
+
         if re.match(r'^[-*+]\s+', block):
             items = []
             for line in block.split('\n'):
@@ -68,7 +84,7 @@ def parse_markdown(text):
                 items.append(f'<li>{process_inline(line)}</li>')
             parsed_blocks.append('<ul>\n' + '\n'.join(items) + '\n</ul>')
             continue
-            
+
         if re.match(r'^\d+\.\s+', block):
             items = []
             for line in block.split('\n'):
@@ -76,7 +92,7 @@ def parse_markdown(text):
                 items.append(f'<li>{process_inline(line)}</li>')
             parsed_blocks.append('<ol>\n' + '\n'.join(items) + '\n</ol>')
             continue
-            
+
         if '\n' in block and '|' in block:
             lines = block.split('\n')
             if len(lines) >= 2 and re.match(r'^[-:| ]+$', lines[1]):
@@ -84,7 +100,10 @@ def parse_markdown(text):
                 for i, line in enumerate(lines):
                     if i == 1:
                         continue
-                    cells = [c.strip() for c in line.strip().strip('|').split('|')]
+                    cells = [
+                        c.strip()
+                        for c in line.strip().strip('|').split('|')
+                    ]
                     tag = 'th' if i == 0 else 'td'
                     row = ['<tr>']
                     for cell in cells:
@@ -102,7 +121,9 @@ def parse_markdown(text):
         html = html.replace(k, v)
     for k, v in code_blocks.items():
         html = html.replace(k, v)
-        
+    for k, v in html_comments.items():
+        html = html.replace(k, v)
+
     return html
 
 def main():
